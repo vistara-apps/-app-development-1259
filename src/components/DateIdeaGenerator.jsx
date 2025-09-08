@@ -1,148 +1,162 @@
-import React, { useState } from 'react';
-import { Card } from './Card';
-import { Button } from './Button';
-import { TextInput } from './TextInput';
-import { useAI } from '../hooks/useAI';
+import { useState } from 'react';
+import { MapPin, Heart, RefreshCw } from 'lucide-react';
+import Card from './Card';
+import Button from './Button';
+import TextInput from './TextInput';
+import LoadingSpinner from './LoadingSpinner';
 import { usePaymentContext } from '../hooks/usePaymentContext';
-import { MapPin, Heart, Coffee } from 'lucide-react';
+import { useAI } from '../hooks/useAI';
 
-export function DateIdeaGenerator() {
+function DateIdeaGenerator() {
   const [formData, setFormData] = useState({
     interests: '',
     location: '',
     vibe: '',
+    budget: '',
   });
   const [generatedIdeas, setGeneratedIdeas] = useState([]);
-  const [paid, setPaid] = useState(false);
-  const [showResults, setShowResults] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [hasAccess, setHasAccess] = useState(false);
 
-  const { generateDateIdeas, loading } = useAI();
-  const { createSession, walletConnected } = usePaymentContext();
+  const { createSession } = usePaymentContext();
+  const { generateDateIdeas } = useAI();
 
-  const handleInputChange = (field) => (e) => {
+  const handleInputChange = (field, value) => {
     setFormData(prev => ({
       ...prev,
-      [field]: e.target.value
+      [field]: value
     }));
   };
 
-  const handleGenerate = async () => {
-    if (!walletConnected) {
-      alert('Please connect your wallet first!');
-      return;
-    }
-
-    if (!formData.interests || !formData.location || !formData.vibe) {
-      alert('Please fill in all fields');
-      return;
-    }
-
+  const handlePayment = async () => {
     try {
-      // Process payment first
-      await createSession('$0.001');
-      setPaid(true);
+      await createSession();
+      setHasAccess(true);
+      await generateIdeas();
+    } catch (error) {
+      console.error('Payment failed:', error);
+      alert('Payment failed. Please try again.');
+    }
+  };
+
+  const generateIdeas = async () => {
+    setIsGenerating(true);
+    try {
+      const prompt = `Generate 5 unique, creative date ideas based on these preferences:
+
+Shared interests: ${formData.interests}
+Location/Area: ${formData.location}
+Desired vibe: ${formData.vibe}
+Budget preference: ${formData.budget}
+
+For each date idea, provide:
+1. A catchy title
+2. A brief description (2-3 sentences)
+3. Why it's perfect for these preferences
+
+Make them creative, feasible, and designed to create meaningful connections.`;
+
+      const response = await generateDateIdeas(prompt);
       
-      // Generate date ideas
-      const ideas = await generateDateIdeas(
-        formData.interests,
-        formData.location,
-        formData.vibe
-      );
-      
-      setGeneratedIdeas(ideas);
-      setShowResults(true);
+      // Parse the response to extract individual date ideas
+      const ideas = response.split('\n\n').filter(idea => idea.trim().length > 0);
+      setGeneratedIdeas(ideas.slice(0, 5));
     } catch (error) {
       console.error('Generation failed:', error);
-      alert('Generation failed. Please try again.');
+      alert('Date idea generation failed. Please try again.');
+    } finally {
+      setIsGenerating(false);
     }
   };
 
-  const resetForm = () => {
-    setShowResults(false);
-    setPaid(false);
-    setGeneratedIdeas([]);
-    setFormData({
-      interests: '',
-      location: '',
-      vibe: '',
-    });
-  };
+  const isFormValid = formData.interests && formData.vibe;
 
-  if (showResults && paid) {
-    return (
-      <Card className="space-y-6">
-        <div className="flex items-center gap-3">
-          <Heart className="w-6 h-6 text-pink-400" />
-          <h2 className="text-2xl font-bold">Your Personalized Date Ideas</h2>
+  return (
+    <div className="space-y-6">
+      {/* Input Form */}
+      <Card>
+        <h3 className="text-xl font-semibold text-text mb-6">Design your perfect date</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <TextInput
+            label="Shared Interests"
+            placeholder="e.g., art, music, outdoor activities, food..."
+            value={formData.interests}
+            onChange={(e) => handleInputChange('interests', e.target.value)}
+          />
+          <TextInput
+            label="Location/City"
+            placeholder="e.g., New York, San Francisco, or 'outdoor locations'..."
+            value={formData.location}
+            onChange={(e) => handleInputChange('location', e.target.value)}
+          />
+          <TextInput
+            label="Desired Vibe"
+            placeholder="e.g., romantic, adventurous, cozy, exciting..."
+            value={formData.vibe}
+            onChange={(e) => handleInputChange('vibe', e.target.value)}
+          />
+          <TextInput
+            label="Budget (optional)"
+            placeholder="e.g., free, under $50, moderate, high-end..."
+            value={formData.budget}
+            onChange={(e) => handleInputChange('budget', e.target.value)}
+          />
         </div>
         
-        <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2">
-          {generatedIdeas.map((idea, index) => (
-            <div key={index} className="bg-white/10 rounded-md p-4 backdrop-blur-sm">
-              <h3 className="font-semibold text-white mb-2">{idea.title}</h3>
-              <p className="text-white/80 text-sm leading-relaxed">{idea.description}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex gap-4">
-          <Button onClick={resetForm} variant="secondary" className="flex-1">
-            Generate New Ideas
+        <div className="mt-6 flex justify-center">
+          <Button
+            onClick={hasAccess ? generateIdeas : handlePayment}
+            disabled={!isFormValid || isGenerating}
+            className="px-8 py-3"
+          >
+            {isGenerating ? (
+              <>
+                <LoadingSpinner className="mr-2" />
+                Generating...
+              </>
+            ) : hasAccess ? (
+              <>
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Generate New Ideas
+              </>
+            ) : (
+              `Generate Date Ideas ($0.001)`
+            )}
           </Button>
         </div>
       </Card>
-    );
-  }
 
-  return (
-    <Card className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Coffee className="w-6 h-6 text-amber-400" />
-        <h2 className="text-2xl font-bold">Date Idea Generator</h2>
-      </div>
-      
-      <p className="text-white/80">
-        Get personalized, creative date ideas that match your interests and create memorable experiences.
-      </p>
-
-      <div className="space-y-4">
-        <TextInput
-          label="Shared Interests"
-          placeholder="e.g., art, nature, food, music, adventure..."
-          value={formData.interests}
-          onChange={handleInputChange('interests')}
-        />
-        
-        <TextInput
-          label="Location/City"
-          placeholder="e.g., San Francisco, New York, London..."
-          value={formData.location}
-          onChange={handleInputChange('location')}
-        />
-        
-        <TextInput
-          label="Desired Vibe"
-          placeholder="e.g., casual and fun, romantic, adventurous, cozy..."
-          value={formData.vibe}
-          onChange={handleInputChange('vibe')}
-        />
-      </div>
-
-      <div className="border-t border-white/20 pt-6">
-        <div className="flex items-center justify-between mb-4">
-          <span className="text-white/80">Cost per generation:</span>
-          <span className="font-semibold text-accent">$0.001</span>
+      {/* Generated Date Ideas */}
+      {generatedIdeas.length > 0 && (
+        <div className="space-y-4">
+          <h3 className="text-xl font-semibold text-white text-center">Your Personalized Date Ideas</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {generatedIdeas.map((idea, index) => (
+              <Card key={index}>
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 bg-gradient-to-br from-accent to-primary rounded-lg flex items-center justify-center flex-shrink-0">
+                      <Heart className="w-4 h-4 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-medium text-text">Date Idea {index + 1}</h4>
+                      <p className="text-gray-700 text-sm leading-relaxed mt-2">{idea}</p>
+                    </div>
+                  </div>
+                  {formData.location && (
+                    <div className="flex items-center gap-2 text-sm text-gray-500">
+                      <MapPin className="w-4 h-4" />
+                      <span>{formData.location}</span>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            ))}
+          </div>
         </div>
-        
-        <Button
-          onClick={handleGenerate}
-          loading={loading}
-          disabled={!walletConnected || loading}
-          className="w-full"
-        >
-          {!walletConnected ? 'Connect Wallet to Generate' : 'Generate Ideas ($0.001)'}
-        </Button>
-      </div>
-    </Card>
+      )}
+    </div>
   );
 }
+
+export default DateIdeaGenerator;

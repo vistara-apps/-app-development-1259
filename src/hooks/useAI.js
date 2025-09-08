@@ -1,102 +1,74 @@
-import { useState } from 'react';
-import { OpenAI } from 'openai';
-
-const openai = new OpenAI({
-  apiKey: import.meta.env.VITE_OPENAI_API_KEY || '',
-  baseURL: "https://openrouter.ai/api/v1",
-  dangerouslyAllowBrowser: true,
-});
+import { useState, useCallback } from 'react';
+import OpenAI from 'openai';
 
 export function useAI() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const generateBio = async (interests, personality, lookingFor) => {
-    setLoading(true);
-    setError(null);
+  const openai = new OpenAI({
+    apiKey: import.meta.env.VITE_OPENAI_API_KEY || '',
+    baseURL: "https://openrouter.ai/api/v1",
+    dangerouslyAllowBrowser: true,
+  });
 
+  const generateBio = useCallback(async (prompt) => {
+    setIsLoading(true);
     try {
-      const prompt = `Create 3 engaging dating app bio variations for someone with these details:
-      
-Interests: ${interests}
-Personality: ${personality}
-Looking for: ${lookingFor}
-
-Make each bio unique, authentic, and engaging. Keep them between 2-4 sentences each. Make them sound natural and conversation-starting.
-
-Format as JSON: {"bios": ["bio1", "bio2", "bio3"]}`;
-
-      const completion = await openai.chat.completions.create({
+      const response = await openai.chat.completions.create({
         model: 'google/gemini-2.0-flash-001',
         messages: [
           {
             role: 'system',
-            content: 'You are a dating expert who creates compelling, authentic dating app bios that showcase personality and spark meaningful connections.'
+            content: 'You are an expert dating profile writer who creates engaging, authentic, and conversation-starting bios for dating apps. Focus on highlighting personality, interests, and what makes someone unique.'
           },
           {
             role: 'user',
             content: prompt
           }
         ],
+        max_tokens: 1000,
         temperature: 0.8,
-        max_tokens: 500,
       });
 
-      const result = JSON.parse(completion.choices[0].message.content);
-      return result.bios;
-    } catch (err) {
-      setError(err.message);
-      throw err;
+      return response.choices[0]?.message?.content || 'Unable to generate bio at this time.';
+    } catch (error) {
+      console.error('AI generation error:', error);
+      throw new Error('Failed to generate bio. Please try again.');
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
-  };
+  }, [openai]);
 
-  const generateDateIdeas = async (interests, location, vibe) => {
-    setLoading(true);
-    setError(null);
-
+  const generateDateIdeas = useCallback(async (prompt) => {
+    setIsLoading(true);
     try {
-      const prompt = `Generate 5 unique, creative date ideas based on:
-      
-Interests: ${interests}
-Location: ${location}
-Desired vibe: ${vibe}
-
-Make them specific, engaging, and suitable for getting to know someone. Include a mix of activities that encourage conversation.
-
-Format as JSON: {"ideas": [{"title": "Date Title", "description": "Brief description of the date activity"}, ...]}`;
-
-      const completion = await openai.chat.completions.create({
+      const response = await openai.chat.completions.create({
         model: 'google/gemini-2.0-flash-001',
         messages: [
           {
             role: 'system',
-            content: 'You are a dating expert who creates memorable, conversation-sparking date ideas tailored to individual preferences and locations.'
+            content: 'You are a creative date planning expert who suggests unique, memorable, and feasible date ideas that help people connect meaningfully. Focus on experiences that encourage conversation and shared enjoyment.'
           },
           {
             role: 'user',
             content: prompt
           }
         ],
-        temperature: 0.9,
-        max_tokens: 600,
+        max_tokens: 1200,
+        temperature: 0.8,
       });
 
-      const result = JSON.parse(completion.choices[0].message.content);
-      return result.ideas;
-    } catch (err) {
-      setError(err.message);
-      throw err;
+      return response.choices[0]?.message?.content || 'Unable to generate date ideas at this time.';
+    } catch (error) {
+      console.error('AI generation error:', error);
+      throw new Error('Failed to generate date ideas. Please try again.');
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
-  };
+  }, [openai]);
 
   return {
     generateBio,
     generateDateIdeas,
-    loading,
-    error,
+    isLoading,
   };
 }

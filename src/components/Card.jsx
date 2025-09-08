@@ -1,15 +1,12 @@
-import React from 'react';
-
-export function Card({ children, className = '', variant = 'default' }) {
-  const baseClasses = "rounded-lg p-6 shadow-card";
-  const variantClasses = {
-    default: "card-gradient text-white",
-    solid: "bg-white text-gray-800",
-  };
-
+function Card({ children, className = '', ...props }) {
   return (
-    <div className={`${baseClasses} ${variantClasses[variant]} ${className}`}>
+    <div 
+      className={`bg-surface rounded-lg p-6 shadow-card card-hover ${className}`}
+      {...props}
+    >
       {children}
     </div>
   );
 }
+
+export default Card;

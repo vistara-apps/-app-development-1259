@@ -1,59 +1,66 @@
-import React, { useState } from 'react';
-import { Card } from './Card';
-import { Button } from './Button';
-import { TextInput } from './TextInput';
-import { useAI } from '../hooks/useAI';
+import { useState } from 'react';
+import { Copy, RefreshCw } from 'lucide-react';
+import Card from './Card';
+import Button from './Button';
+import TextInput from './TextInput';
+import LoadingSpinner from './LoadingSpinner';
 import { usePaymentContext } from '../hooks/usePaymentContext';
-import { Copy, Sparkles, Users } from 'lucide-react';
+import { useAI } from '../hooks/useAI';
 
-export function BioGenerator() {
+function BioGenerator() {
   const [formData, setFormData] = useState({
     interests: '',
     personality: '',
     lookingFor: '',
+    ageRange: '',
   });
   const [generatedBios, setGeneratedBios] = useState([]);
-  const [paid, setPaid] = useState(false);
-  const [showResults, setShowResults] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [hasAccess, setHasAccess] = useState(false);
 
-  const { generateBio, loading } = useAI();
-  const { createSession, walletConnected } = usePaymentContext();
+  const { createSession } = usePaymentContext();
+  const { generateBio } = useAI();
 
-  const handleInputChange = (field) => (e) => {
+  const handleInputChange = (field, value) => {
     setFormData(prev => ({
       ...prev,
-      [field]: e.target.value
+      [field]: value
     }));
   };
 
-  const handleGenerate = async () => {
-    if (!walletConnected) {
-      alert('Please connect your wallet first!');
-      return;
-    }
-
-    if (!formData.interests || !formData.personality || !formData.lookingFor) {
-      alert('Please fill in all fields');
-      return;
-    }
-
+  const handlePayment = async () => {
     try {
-      // Process payment first
-      await createSession('$0.001');
-      setPaid(true);
+      await createSession();
+      setHasAccess(true);
+      await generateBios();
+    } catch (error) {
+      console.error('Payment failed:', error);
+      alert('Payment failed. Please try again.');
+    }
+  };
+
+  const generateBios = async () => {
+    setIsGenerating(true);
+    try {
+      const prompt = `Generate 3 unique, engaging dating app bios for someone with these traits:
       
-      // Generate bios
-      const bios = await generateBio(
-        formData.interests,
-        formData.personality,
-        formData.lookingFor
-      );
+Interests: ${formData.interests}
+Personality: ${formData.personality}
+Looking for: ${formData.lookingFor}
+Age range: ${formData.ageRange}
+
+Make each bio distinctive, authentic, and designed to spark conversation. Keep them between 50-150 words each.`;
+
+      const response = await generateBio(prompt);
       
-      setGeneratedBios(bios);
-      setShowResults(true);
+      // Parse the response to extract individual bios
+      const bios = response.split('\n\n').filter(bio => bio.trim().length > 0);
+      setGeneratedBios(bios.slice(0, 3));
     } catch (error) {
       console.error('Generation failed:', error);
-      alert('Generation failed. Please try again.');
+      alert('Bio generation failed. Please try again.');
+    } finally {
+      setIsGenerating(false);
     }
   };
 
@@ -62,100 +69,88 @@ export function BioGenerator() {
     alert('Bio copied to clipboard!');
   };
 
-  const resetForm = () => {
-    setShowResults(false);
-    setPaid(false);
-    setGeneratedBios([]);
-    setFormData({
-      interests: '',
-      personality: '',
-      lookingFor: '',
-    });
-  };
+  const isFormValid = formData.interests && formData.personality && formData.lookingFor;
 
-  if (showResults && paid) {
-    return (
-      <Card className="space-y-6">
-        <div className="flex items-center gap-3">
-          <Sparkles className="w-6 h-6 text-yellow-400" />
-          <h2 className="text-2xl font-bold">Your AI-Generated Bios</h2>
+  return (
+    <div className="space-y-6">
+      {/* Input Form */}
+      <Card>
+        <h3 className="text-xl font-semibold text-text mb-6">Tell us about yourself</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <TextInput
+            label="Your Interests & Hobbies"
+            placeholder="e.g., hiking, cooking, photography, reading..."
+            value={formData.interests}
+            onChange={(e) => handleInputChange('interests', e.target.value)}
+          />
+          <TextInput
+            label="Your Personality"
+            placeholder="e.g., outgoing, creative, adventurous, thoughtful..."
+            value={formData.personality}
+            onChange={(e) => handleInputChange('personality', e.target.value)}
+          />
+          <TextInput
+            label="What you're looking for"
+            placeholder="e.g., serious relationship, casual dating, adventure partner..."
+            value={formData.lookingFor}
+            onChange={(e) => handleInputChange('lookingFor', e.target.value)}
+          />
+          <TextInput
+            label="Age Range (optional)"
+            placeholder="e.g., 25-35"
+            value={formData.ageRange}
+            onChange={(e) => handleInputChange('ageRange', e.target.value)}
+          />
         </div>
         
+        <div className="mt-6 flex justify-center">
+          <Button
+            onClick={hasAccess ? generateBios : handlePayment}
+            disabled={!isFormValid || isGenerating}
+            className="px-8 py-3"
+          >
+            {isGenerating ? (
+              <>
+                <LoadingSpinner className="mr-2" />
+                Generating...
+              </>
+            ) : hasAccess ? (
+              <>
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Generate New Bios
+              </>
+            ) : (
+              `Generate Bios ($0.001)`
+            )}
+          </Button>
+        </div>
+      </Card>
+
+      {/* Generated Bios */}
+      {generatedBios.length > 0 && (
         <div className="space-y-4">
+          <h3 className="text-xl font-semibold text-white text-center">Your AI-Generated Bios</h3>
           {generatedBios.map((bio, index) => (
-            <div key={index} className="bg-white/10 rounded-md p-4 backdrop-blur-sm">
+            <Card key={index}>
               <div className="flex justify-between items-start gap-4">
-                <p className="text-white/90 leading-relaxed flex-1">{bio}</p>
+                <div className="flex-1">
+                  <h4 className="font-medium text-text mb-2">Bio Option {index + 1}</h4>
+                  <p className="text-gray-700 leading-relaxed">{bio}</p>
+                </div>
                 <Button
                   variant="secondary"
                   onClick={() => copyToClipboard(bio)}
-                  className="shrink-0"
+                  className="flex-shrink-0"
                 >
                   <Copy className="w-4 h-4" />
                 </Button>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
-
-        <div className="flex gap-4">
-          <Button onClick={resetForm} variant="secondary" className="flex-1">
-            Generate New Bios
-          </Button>
-        </div>
-      </Card>
-    );
-  }
-
-  return (
-    <Card className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Users className="w-6 h-6 text-pink-400" />
-        <h2 className="text-2xl font-bold">AI Bio Generator</h2>
-      </div>
-      
-      <p className="text-white/80">
-        Let our AI craft the perfect dating app bio that captures your personality and attracts meaningful connections.
-      </p>
-
-      <div className="space-y-4">
-        <TextInput
-          label="Your Interests"
-          placeholder="e.g., hiking, cooking, photography, reading sci-fi..."
-          value={formData.interests}
-          onChange={handleInputChange('interests')}
-        />
-        
-        <TextInput
-          label="Your Personality"
-          placeholder="e.g., adventurous, witty, thoughtful, spontaneous..."
-          value={formData.personality}
-          onChange={handleInputChange('personality')}
-        />
-        
-        <TextInput
-          label="What You're Looking For"
-          placeholder="e.g., long-term relationship, adventure partner, someone who shares my values..."
-          value={formData.lookingFor}
-          onChange={handleInputChange('lookingFor')}
-        />
-      </div>
-
-      <div className="border-t border-white/20 pt-6">
-        <div className="flex items-center justify-between mb-4">
-          <span className="text-white/80">Cost per generation:</span>
-          <span className="font-semibold text-accent">$0.001</span>
-        </div>
-        
-        <Button
-          onClick={handleGenerate}
-          loading={loading}
-          disabled={!walletConnected || loading}
-          className="w-full"
-        >
-          {!walletConnected ? 'Connect Wallet to Generate' : 'Generate Bio ($0.001)'}
-        </Button>
-      </div>
-    </Card>
+      )}
+    </div>
   );
 }
+
+export default BioGenerator;

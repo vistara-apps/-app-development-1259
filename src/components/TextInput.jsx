@@ -1,37 +1,34 @@
-import React from 'react';
-
-export function TextInput({ 
+function TextInput({ 
   label, 
   placeholder, 
   value, 
   onChange, 
+  type = 'text',
   variant = 'default',
   className = '',
   ...props 
 }) {
-  const baseClasses = "w-full px-4 py-3 rounded-md border border-white/30 bg-white/10 text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent backdrop-blur-sm";
-  
-  const variantClasses = {
-    default: "",
-    textarea: "min-h-24 resize-y",
-  };
-
   const Component = variant === 'textarea' ? 'textarea' : 'input';
-
+  
   return (
-    <div className="space-y-2">
+    <div className={`space-y-2 ${className}`}>
       {label && (
-        <label className="block text-sm font-medium text-white/90">
+        <label className="block text-sm font-medium text-text">
           {label}
         </label>
       )}
       <Component
+        type={variant === 'textarea' ? undefined : type}
+        placeholder={placeholder}
         value={value}
         onChange={onChange}
-        placeholder={placeholder}
-        className={`${baseClasses} ${variantClasses[variant]} ${className}`}
+        className={`w-full px-4 py-3 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
+          variant === 'textarea' ? 'resize-none h-32' : ''
+        }`}
         {...props}
       />
     </div>
   );
 }
+
+export default TextInput;

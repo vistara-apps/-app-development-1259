@@ -25,12 +25,11 @@ body {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
-.card-gradient {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+.card-hover {
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
 }
 
-.glow-effect {
-  box-shadow: 0 0 20px rgba(300, 70%, 60%, 0.3);
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px hsla(220, 30%, 15%, 0.15);
 }
